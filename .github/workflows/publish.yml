@@ -60,7 +60,6 @@ concurrency:
 env:
   FLUTTER_VERSION: '3.47.6'
   DART_VERSION: '3.13.5'
-  WRANGLER_VERSION: '4.152.0'
   LIVE: https://asset.justunknown.com
   BACKEND: packages/just_asset_store_backend
 
@@ -71,7 +70,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false # no GitHub token left on disk for npx tools
+          persist-credentials: false # no GitHub token left on disk for npm tools
 
       # Names everything "Setting it up" (README, step 7) still has to add,
       # before anything else runs.
@@ -202,6 +201,12 @@ jobs:
           dart run bin/pages.dart --catalog "../../$BACKEND/build/catalog" \
             --app ../../build/app --out ../../build/site
 
+      # Exactly what its package-lock.json names, before any step that has
+      # the Cloudflare token.
+      - name: Install wrangler
+        if: steps.run.outputs.deploy == 'true'
+        run: npm ci --prefix tool/wrangler --ignore-scripts --no-audit --no-fund
+
       - name: Deploy to Cloudflare Pages
         if: steps.run.outputs.deploy == 'true'
         env:
@@ -209,7 +214,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
         run: |
-          npx --yes "wrangler@$WRANGLER_VERSION" pages deploy build/site \
+          node tool/wrangler/node_modules/wrangler/bin/wrangler.js \
+            pages deploy build/site \
             --project-name "$PROJECT" --branch main --commit-dirty=true
 
       - name: Record the deploy

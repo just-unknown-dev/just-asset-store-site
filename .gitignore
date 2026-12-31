@@ -78,5 +78,8 @@ key.properties
 *.cer
 service-account*.json
 
+# The npm tools of tool/wrangler and tool/firebase
+node_modules/
+
 # Wrangler's local cache (Cloudflare account id, Pages project)
 .wrangler/

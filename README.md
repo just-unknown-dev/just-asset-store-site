@@ -125,7 +125,8 @@ cd packages/just_asset_store_pages
 dart pub get
 dart test
 dart run bin/pages.dart --catalog example/catalog --app ../../build/app --out build/site
-npx wrangler pages dev build/site                                  # serve it as Cloudflare does
+npm ci --prefix ../../tool/wrangler --ignore-scripts               # wrangler, once
+node ../../tool/wrangler/node_modules/wrangler/bin/wrangler.js pages dev build/site  # serve it as Cloudflare does
 ```
 
 - `packages/just_asset_store_pages/example/catalog` is a small catalog (the

@@ -4,7 +4,7 @@
 //       [--app <the publish app's build>] --out <folder>
 //       [--base-url https://asset.justunknown.com]
 //
-// Preview the result with `npx wrangler pages dev <out>`.
+// Preview the result with wrangler, as README.md says.
 import 'dart:io';
 
 import 'package:args/args.dart';

@@ -37,5 +37,6 @@ Try it on the example catalog:
 
 ```text
 dart run bin/pages.dart --catalog example/catalog --out build/site
-npx wrangler pages dev build/site
+npm ci --prefix ../../tool/wrangler --ignore-scripts
+node ../../tool/wrangler/node_modules/wrangler/bin/wrangler.js pages dev build/site
 ```

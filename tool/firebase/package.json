@@ -1,0 +1,11 @@
+{
+  "name": "store-firebase",
+  "description": "firebase-tools, which deploys the Firestore rules and indexes (publish_local.dart --rules, rules.yml). The override: it asks for glob versions with known holes; drop it once firebase-tools brings glob 15.0.14 or newer.",
+  "private": true,
+  "dependencies": {
+    "firebase-tools": "16.0.1"
+  },
+  "overrides": {
+    "glob": "15.0.20"
+  }
+}

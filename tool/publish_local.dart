@@ -15,7 +15,7 @@
 // Logins (the script asks to log in to gcloud or wrangler when either needs
 // it, opens the browser and waits for the login before going on):
 //   gcloud auth login            the Google account that owns the Firebase project
-//   npx wrangler login           your Cloudflare account
+//   wrangler login               your Cloudflare account
 //   GITHUB_TOKEN=<token>         a fine-grained GitHub token (Issues: read and
 //                                write on this repository; public releases
 //                                need nothing more), in .env or the environment
@@ -38,8 +38,11 @@
 import 'dart:convert';
 import 'dart:io';
 
-const wranglerVersion = '4.152.0';
-const firebaseToolsVersion = '15.34.1';
+/// The npm tools, each in a folder of its own with a package-lock.json
+/// ([installTool]). Run with node, from [root].
+const wrangler = 'tool/wrangler/node_modules/wrangler/bin/wrangler.js';
+const firebase =
+    'tool/firebase/node_modules/firebase-tools/lib/bin/firebase.js';
 
 final root = File.fromUri(Platform.script).parent.parent;
 final backendDir = Directory('${root.path}/packages/just_asset_store_backend');
@@ -141,7 +144,7 @@ Future<void> publish(List<String> args) async {
   if (deploy && (pagesProject == null || pagesProject.isEmpty)) {
     throw Stop(
       'Say which Cloudflare Pages project to deploy to: --pages-project=NAME.\n'
-      '     `npx wrangler pages project list` lists yours.',
+      '     The Cloudflare dashboard lists yours (Workers & Pages).',
     );
   }
 
@@ -162,6 +165,7 @@ Future<void> publish(List<String> args) async {
   final googleToken = await gcloudToken(project);
   ok('gcloud: ${await gcloudAccount()} (project $project)');
   if (deploy) {
+    await installTool('wrangler');
     ok('wrangler: ${await wranglerAccount()}');
     await checkPagesProject(pagesProject!);
     ok('Cloudflare Pages project: $pagesProject');
@@ -185,9 +189,9 @@ Future<void> publish(List<String> args) async {
   // ── Firestore rules and indexes ────────────────────────────────────────
   if (flag('rules')) {
     step('Firestore rules and indexes');
-    await stream('npx', [
-      '--yes',
-      'firebase-tools@$firebaseToolsVersion',
+    await installTool('firebase');
+    await stream('node', [
+      firebase,
       'deploy',
       '--only',
       'firestore:rules,firestore:indexes',
@@ -286,9 +290,8 @@ Future<void> publish(List<String> args) async {
 
   // ── 5. Deploy ──────────────────────────────────────────────────────────
   step('Deploy to Cloudflare Pages ($pagesProject)');
-  await stream('npx', [
-    '--yes',
-    'wrangler@$wranglerVersion',
+  await stream('node', [
+    wrangler,
     'pages',
     'deploy',
     'build/site',
@@ -363,12 +366,29 @@ Future<String> gcloudToken(String project) async {
   }
 }
 
+/// Installs the npm tool of tool/[name]: exactly what its package-lock.json
+/// names, each package checked against the hash there, and none of their
+/// install scripts run. Nothing to do when that is what's installed.
+Future<void> installTool(String name) async {
+  final dir = Directory('${root.path}/tool/$name');
+  final lock = File('${dir.path}/package-lock.json').readAsStringSync();
+  final installed = File('${dir.path}/node_modules/.installed-lock.json');
+  if (installed.existsSync() && installed.readAsStringSync() == lock) return;
+  note('installing $name (tool/$name)');
+  await stream(
+    'npm',
+    ['ci', '--ignore-scripts', '--no-audit', '--no-fund'],
+    dir: dir,
+    quiet: true,
+  );
+  installed.writeAsStringSync(lock);
+}
+
 /// Who wrangler is logged in as; when it isn't, asks to log in, waits for
 /// it, and checks again.
 Future<String> wranglerAccount() async {
-  final wrangler = ['--yes', 'wrangler@$wranglerVersion'];
   for (var tried = false; ; tried = true) {
-    final r = await run('npx', [...wrangler, 'whoami']);
+    final r = await run('node', [wrangler, 'whoami']);
     final text = '${r.stdout}${r.stderr}';
     final loggedOut = text.contains('not authenticated');
     if (r.exitCode == 0 && !loggedOut) {
@@ -379,7 +399,7 @@ Future<String> wranglerAccount() async {
     // Not a login problem (no network, say): a login wouldn't help.
     if (!loggedOut) throw Stop('wrangler whoami failed:\n${text.trim()}');
     if (tried) throw Stop('wrangler is still not logged in.');
-    await logIn('Cloudflare (wrangler)', ['npx', ...wrangler, 'login']);
+    await logIn('Cloudflare (wrangler)', ['node', wrangler, 'login']);
   }
 }
 
@@ -387,13 +407,7 @@ Future<String> wranglerAccount() async {
 /// (wrangler would otherwise offer to create one in the middle of the
 /// deploy, after everything else ran).
 Future<void> checkPagesProject(String name) async {
-  final r = await run('npx', [
-    '--yes',
-    'wrangler@$wranglerVersion',
-    'pages',
-    'project',
-    'list',
-  ]);
+  final r = await run('node', [wrangler, 'pages', 'project', 'list']);
   final text = '${r.stdout}${r.stderr}';
   if (r.exitCode != 0) {
     throw Stop('wrangler pages project list failed:\n${text.trim()}');
@@ -632,11 +646,11 @@ Future<ProcessResult> run(String exe, List<String> args) => Process.run(
   stderrEncoding: utf8,
 );
 
-/// npx tools (wrangler, firebase-tools) run on Node, which tries IPv6 first:
-/// where the IPv6 route resets connections (as to api.cloudflare.com on some
-/// networks, "fetch failed"), IPv4 first works. Other tools: unchanged.
+/// npm and its tools (wrangler, firebase-tools) run on Node, which tries IPv6
+/// first: where the IPv6 route resets connections (as to api.cloudflare.com on
+/// some networks, "fetch failed"), IPv4 first works. Other tools: unchanged.
 Map<String, String>? environmentFor(String exe) {
-  if (exe != 'npx') return null;
+  if (exe != 'node' && exe != 'npm') return null;
   final options = Platform.environment['NODE_OPTIONS'] ?? '';
   if (options.contains('--dns-result-order')) return null;
   return {'NODE_OPTIONS': '$options --dns-result-order=ipv4first'.trim()};
