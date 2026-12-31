@@ -390,7 +390,9 @@ Future<String> wranglerAccount() async {
   for (var tried = false; ; tried = true) {
     final r = await run('node', [wrangler, 'whoami']);
     final text = '${r.stdout}${r.stderr}';
-    final loggedOut = text.contains('not authenticated');
+    // Never logged in, or a login that ran out.
+    final loggedOut =
+        text.contains('not authenticated') || text.contains('Not logged in');
     if (r.exitCode == 0 && !loggedOut) {
       final email = RegExp(r'associated with the email ([^\s]+)')
           .firstMatch(text);
